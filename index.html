@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>皮卡丘打地鼠</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Floating stars background */
+    .stars {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .star {
+      position: absolute;
+      background: #fff;
+      border-radius: 50%;
+      animation: twinkle 2s infinite alternate;
+    }
+    @keyframes twinkle {
+      from { opacity: 0.2; transform: scale(1); }
+      to   { opacity: 1;   transform: scale(1.4); }
+    }
+
+    /* ── Header ── */
+    h1 {
+      position: relative;
+      z-index: 1;
+      font-size: 2.6rem;
+      color: #FFD700;
+      text-shadow: 0 0 20px #FFD700, 2px 2px 0 #b8860b;
+      margin-bottom: 6px;
+      letter-spacing: 2px;
+    }
+
+    /* ── HUD ── */
+    .hud {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 30px;
+      margin-bottom: 20px;
+    }
+    .hud-box {
+      background: rgba(255,215,0,0.15);
+      border: 2px solid #FFD700;
+      border-radius: 12px;
+      padding: 8px 24px;
+      text-align: center;
+      min-width: 110px;
+    }
+    .hud-label {
+      font-size: 0.75rem;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .hud-value {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #FFD700;
+      line-height: 1.2;
+    }
+    #timer.danger { color: #ff4444; animation: pulse 0.5s infinite alternate; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
+
+    /* ── Board ── */
+    .board {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      background: rgba(255,255,255,0.05);
+      border: 3px solid rgba(255,215,0,0.3);
+      border-radius: 20px;
+      padding: 20px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* ── Hole ── */
+    .hole {
+      position: relative;
+      width: 110px;
+      height: 110px;
+      cursor: default;
+    }
+    .hole-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at 40% 30%, #5a3a1a 0%, #2d1a0a 60%, #1a0d05 100%);
+      box-shadow: inset 0 10px 20px rgba(0,0,0,0.8), 0 4px 8px rgba(0,0,0,0.5);
+      position: absolute;
+      bottom: 0;
+    }
+    .pikachu-wrap {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .pikachu {
+      position: absolute;
+      bottom: -100%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 68px;
+      line-height: 1;
+      transition: bottom 0.18s cubic-bezier(.175,.885,.32,1.275);
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+      pointer-events: none;
+    }
+    .hole.up .pikachu    { bottom: 2px; }
+    .hole.up             { cursor: crosshair; }
+    .hole.up:hover .pikachu { transform: translateX(-50%) scale(1.08); }
+
+    /* whacked state */
+    .hole.whacked .pikachu {
+      bottom: 2px;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6)) brightness(2) saturate(0);
+      animation: bonk 0.3s ease forwards;
+    }
+    @keyframes bonk {
+      0%   { transform: translateX(-50%) scale(1.2) rotate(-10deg); }
+      50%  { transform: translateX(-50%) scale(0.85) rotate(15deg); }
+      100% { transform: translateX(-50%) scale(1)   rotate(0deg); bottom: -100%; }
+    }
+
+    /* ── Combo / Hit effect ── */
+    .hit-effect {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #FFD700;
+      text-shadow: 1px 1px 3px #000;
+      animation: floatUp 0.7s ease forwards;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    @keyframes floatUp {
+      0%   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-55px) scale(1.3); }
+    }
+
+    /* ── Combo banner ── */
+    #combo-banner {
+      position: relative;
+      z-index: 1;
+      height: 36px;
+      margin-top: 8px;
+      font-size: 1.3rem;
+      color: #FF6B35;
+      font-weight: bold;
+      text-shadow: 0 0 10px #FF6B35;
+      transition: opacity 0.3s;
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      position: relative;
+      z-index: 1;
+      margin-top: 18px;
+      display: flex;
+      gap: 14px;
+    }
+    button {
+      padding: 12px 32px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      letter-spacing: 1px;
+    }
+    button:active { transform: scale(0.95); }
+    #start-btn {
+      background: linear-gradient(135deg, #FFD700, #FFA500);
+      color: #1a1a2e;
+      box-shadow: 0 4px 20px rgba(255,165,0,0.5);
+    }
+    #start-btn:hover { box-shadow: 0 6px 28px rgba(255,165,0,0.8); }
+    #diff-btn {
+      background: rgba(255,255,255,0.1);
+      color: #ccc;
+      border: 1px solid #555;
+    }
+    #diff-btn:hover { background: rgba(255,255,255,0.18); color: #fff; }
+
+    /* ── Overlay ── */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    #overlay.hidden { display: none; }
+    .modal {
+      background: linear-gradient(135deg, #1e1e3f, #0d2137);
+      border: 3px solid #FFD700;
+      border-radius: 24px;
+      padding: 40px 48px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(255,215,0,0.3);
+      max-width: 400px;
+    }
+    .modal h2 { font-size: 2rem; color: #FFD700; margin-bottom: 10px; }
+    .modal p  { color: #ccc; margin-bottom: 6px; font-size: 1.05rem; }
+    .modal .big { font-size: 3rem; font-weight: bold; color: #fff; margin: 12px 0; }
+    .modal .grade { font-size: 1.8rem; margin-bottom: 18px; }
+    .modal button {
+      background: linear-gradient(135deg, #FFD700, #FFA500);
+      color: #1a1a2e;
+      padding: 12px 36px;
+      font-size: 1.1rem;
+      border-radius: 50px;
+      box-shadow: 0 4px 20px rgba(255,165,0,0.5);
+    }
+
+    /* ── Difficulty badge ── */
+    .diff-badge {
+      position: relative;
+      z-index: 1;
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 4px;
+      letter-spacing: 1px;
+    }
+    .diff-badge span {
+      background: rgba(255,215,0,0.2);
+      border: 1px solid #FFD700;
+      border-radius: 8px;
+      padding: 2px 10px;
+      color: #FFD700;
+    }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<h1>⚡ 皮卡丘打地鼠 ⚡</h1>
+<p class="diff-badge">難度：<span id="diff-label">普通</span></p>
+
+<div class="hud">
+  <div class="hud-box">
+    <div class="hud-label">分數</div>
+    <div class="hud-value" id="score">0</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">最高分</div>
+    <div class="hud-value" id="best">0</div>
+  </div>
+  <div class="hud-box">
+    <div class="hud-label">時間</div>
+    <div class="hud-value" id="timer">30</div>
+  </div>
+</div>
+
+<div class="board" id="board"></div>
+
+<div id="combo-banner"></div>
+
+<div class="btn-row">
+  <button id="start-btn">開始遊戲</button>
+  <button id="diff-btn">切換難度</button>
+</div>
+
+<!-- Game Over overlay -->
+<div id="overlay">
+  <div class="modal">
+    <div style="font-size:3rem">⚡</div>
+    <h2>遊戲結束！</h2>
+    <p>本局得分</p>
+    <div class="big" id="final-score">0</div>
+    <div class="grade" id="grade"></div>
+    <p id="best-msg" style="color:#FFD700; margin-bottom:16px;"></p>
+    <button id="replay-btn">再玩一次</button>
+  </div>
+</div>
+
+<script>
+  /* ── Stars ── */
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random() * 3 + 1;
+    s.style.cssText = `width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;animation-delay:${Math.random()*3}s;animation-duration:${1.5+Math.random()*2}s`;
+    starsEl.appendChild(s);
+  }
+
+  /* ── Config ── */
+  const DIFFICULTIES = [
+    { label: '簡單', spawnMin: 900, spawnMax: 1600, stayMin: 1200, stayMax: 2000, duration: 40 },
+    { label: '普通', spawnMin: 600, spawnMax: 1100, stayMin: 800,  stayMax: 1400, duration: 30 },
+    { label: '困難', spawnMin: 350, spawnMax: 700,  stayMin: 500,  stayMax: 900,  duration: 25 },
+    { label: '地獄', spawnMin: 200, spawnMax: 450,  stayMin: 300,  stayMax: 600,  duration: 20 },
+  ];
+  let diffIndex = 1;
+
+  const HOLES = 12;
+  const PIKACHUS = ['⚡', '🌩️'];  // variants
+  const PIKA_EMOJI = '⚡';
+
+  /* ── State ── */
+  let score = 0, best = +localStorage.getItem('pikachu-best') || 0;
+  let timeLeft = 30, timerInterval = null, spawnTimeout = null;
+  let running = false, combo = 0, comboTimeout = null;
+  const holeStates = Array(HOLES).fill(false); // up?
+
+  /* ── DOM ── */
+  const scoreEl   = document.getElementById('score');
+  const bestEl    = document.getElementById('best');
+  const timerEl   = document.getElementById('timer');
+  const boardEl   = document.getElementById('board');
+  const overlayEl = document.getElementById('overlay');
+  const diffLabel = document.getElementById('diff-label');
+  const comboBanner = document.getElementById('combo-banner');
+
+  bestEl.textContent = best;
+  diffLabel.textContent = DIFFICULTIES[diffIndex].label;
+
+  /* ── Build Board ── */
+  const holes = [];
+  for (let i = 0; i < HOLES; i++) {
+    const hole = document.createElement('div');
+    hole.className = 'hole';
+    hole.innerHTML = `
+      <div class="hole-img"></div>
+      <div class="pikachu-wrap">
+        <div class="pikachu">⚡</div>
+      </div>`;
+    hole.addEventListener('click', () => whack(i, hole));
+    boardEl.appendChild(hole);
+    holes.push(hole);
+  }
+
+  /* ── Whack ── */
+  function whack(i, hole) {
+    if (!running || !holeStates[i]) return;
+    holeStates[i] = false;
+
+    combo++;
+    clearTimeout(comboTimeout);
+    comboTimeout = setTimeout(() => { combo = 0; }, 1000);
+
+    const pts = combo >= 5 ? 30 : combo >= 3 ? 20 : 10;
+    score += pts;
+    scoreEl.textContent = score;
+
+    // floating label
+    const effect = document.createElement('div');
+    effect.className = 'hit-effect';
+    effect.textContent = combo >= 5 ? `🔥 連擊×${combo}！+${pts}` : combo >= 3 ? `⚡ ×${combo} +${pts}` : `+${pts}`;
+    hole.appendChild(effect);
+    setTimeout(() => effect.remove(), 700);
+
+    // combo banner
+    if (combo >= 3) {
+      comboBanner.textContent = combo >= 5 ? `🔥 超級連擊 ×${combo}!!` : `⚡ 連擊 ×${combo}!`;
+    } else {
+      comboBanner.textContent = '';
+    }
+
+    // whacked animation
+    hole.classList.remove('up');
+    hole.classList.add('whacked');
+    setTimeout(() => hole.classList.remove('whacked'), 350);
+  }
+
+  /* ── Spawn ── */
+  function spawnPikachu() {
+    if (!running) return;
+    const diff = DIFFICULTIES[diffIndex];
+
+    // pick empty hole
+    const empty = holeStates.map((up,i) => up ? -1 : i).filter(i => i >= 0);
+    if (empty.length > 0) {
+      const i = empty[Math.floor(Math.random() * empty.length)];
+      holeStates[i] = true;
+      holes[i].classList.add('up');
+
+      // random stay duration
+      const stay = diff.stayMin + Math.random() * (diff.stayMax - diff.stayMin);
+      setTimeout(() => {
+        if (holeStates[i]) {
+          holeStates[i] = false;
+          holes[i].classList.remove('up');
+          holes[i].classList.remove('whacked');
+        }
+      }, stay);
+    }
+
+    const next = diff.spawnMin + Math.random() * (diff.spawnMax - diff.spawnMin);
+    spawnTimeout = setTimeout(spawnPikachu, next);
+  }
+
+  /* ── Start ── */
+  function startGame() {
+    if (running) return;
+    running = true;
+    score = 0; combo = 0;
+    timeLeft = DIFFICULTIES[diffIndex].duration;
+    scoreEl.textContent = 0;
+    timerEl.textContent = timeLeft;
+    timerEl.classList.remove('danger');
+    comboBanner.textContent = '';
+    overlayEl.classList.add('hidden');
+    holes.forEach((h,i) => {
+      h.classList.remove('up','whacked');
+      holeStates[i] = false;
+    });
+
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      timerEl.textContent = timeLeft;
+      if (timeLeft <= 8) timerEl.classList.add('danger');
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+
+    spawnPikachu();
+  }
+
+  /* ── End ── */
+  function endGame() {
+    running = false;
+    clearInterval(timerInterval);
+    clearTimeout(spawnTimeout);
+    holes.forEach((h,i) => { h.classList.remove('up','whacked'); holeStates[i] = false; });
+
+    const isNewBest = score > best;
+    if (isNewBest) { best = score; localStorage.setItem('pikachu-best', best); bestEl.textContent = best; }
+
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('best-msg').textContent = isNewBest ? '🏆 新紀錄！' : `最高分：${best}`;
+
+    let grade = '';
+    if      (score >= 500) grade = '⚡ 皮卡丘大師！';
+    else if (score >= 350) grade = '🌟 優秀訓練家';
+    else if (score >= 200) grade = '👍 普通水準';
+    else if (score >= 100) grade = '😅 繼續努力！';
+    else                    grade = '😴 需要再練練';
+    document.getElementById('grade').textContent = grade;
+
+    overlayEl.classList.remove('hidden');
+  }
+
+  /* ── Diff toggle ── */
+  document.getElementById('diff-btn').addEventListener('click', () => {
+    if (running) return;
+    diffIndex = (diffIndex + 1) % DIFFICULTIES.length;
+    diffLabel.textContent = DIFFICULTIES[diffIndex].label;
+  });
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('replay-btn').addEventListener('click', startGame);
+</script>
+</body>
+</html>
