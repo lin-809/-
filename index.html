@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⚡ 皮卡丘打地鼠</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --yellow: #FFD700;
+  --orange: #FF8C00;
+  --dark:   #1a1a2e;
+  --mid:    #16213e;
+  --accent: #e94560;
+  --green1: #2d5a27;
+  --green2: #3d7a35;
+  --green3: #4a9940;
+  --brown1: #5c3d1e;
+  --brown2: #3b2510;
+}
+
+html, body { height: 100%; }
+body {
+  font-family: 'Segoe UI', 'Microsoft JhengHei', Arial, sans-serif;
+  background: var(--dark);
+  color: #fff;
+  overflow-x: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Sky & Background ── */
+.sky {
+  position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, #0a0a1a 0%, #1a1a3e 40%, #2d1b4e 70%, #1a3a1a 100%);
+}
+.cloud {
+  position: absolute;
+  background: rgba(255,255,255,0.06);
+  border-radius: 50px;
+  animation: drift linear infinite;
+}
+@keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(110vw); } }
+
+/* ── Page Layout ── */
+.page { position: relative; z-index: 1; width: 100%; max-width: 700px; padding: 0 16px 40px; }
+
+/* ── Header ── */
+header {
+  text-align: center;
+  padding: 28px 0 16px;
+}
+.title-wrap { display: inline-flex; align-items: center; gap: 14px; }
+.bolt { font-size: 2.2rem; animation: zap 1.2s ease-in-out infinite alternate; }
+@keyframes zap { from { filter: drop-shadow(0 0 4px #FFD700); opacity:.7; } to { filter: drop-shadow(0 0 18px #FFD700); opacity:1; } }
+h1 {
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, #FFD700 30%, #FFA500 70%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 2px;
+}
+
+/* ── Difficulty tabs ── */
+.diff-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 18px;
+  flex-wrap: wrap;
+}
+.diff-tab {
+  padding: 5px 18px;
+  border-radius: 20px;
+  border: 2px solid rgba(255,215,0,0.3);
+  background: transparent;
+  color: #888;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s;
+  letter-spacing: .5px;
+}
+.diff-tab:hover { border-color: #FFD700; color: #FFD700; }
+.diff-tab.active {
+  background: rgba(255,215,0,0.2);
+  border-color: #FFD700;
+  color: #FFD700;
+  box-shadow: 0 0 12px rgba(255,215,0,0.3);
+}
+
+/* ── HUD ── */
+.hud {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.hud-card {
+  flex: 1; min-width: 90px; max-width: 140px;
+  background: rgba(255,255,255,0.05);
+  border: 1.5px solid rgba(255,215,0,0.25);
+  border-radius: 14px;
+  padding: 10px 8px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+.hud-icon { font-size: 1.2rem; line-height: 1; }
+.hud-label { font-size: .65rem; color: #888; text-transform: uppercase; letter-spacing: 1px; margin: 2px 0; }
+.hud-val {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--yellow);
+  line-height: 1.1;
+  transition: transform .1s;
+}
+.hud-val.pop { animation: scorePop .25s ease; }
+@keyframes scorePop { 0%,100%{transform:scale(1)} 50%{transform:scale(1.35)} }
+#timer-val.danger { color: #ff4444; animation: timerDanger .45s ease infinite alternate; }
+@keyframes timerDanger { from{transform:scale(1)} to{transform:scale(1.2)} }
+
+/* ── Game Field ── */
+.field {
+  position: relative;
+  background: linear-gradient(180deg, var(--green1) 0%, var(--green2) 60%, var(--green3) 100%);
+  border-radius: 24px;
+  padding: 28px 20px 32px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+  border: 2px solid rgba(255,255,255,0.06);
+}
+/* Grass top edge */
+.field::before {
+  content:'';
+  position: absolute; top: -6px; left: 10px; right: 10px; height: 14px;
+  background: repeating-linear-gradient(90deg,
+    #4db847 0px, #4db847 8px,
+    #5dc852 8px, #5dc852 14px,
+    #3d9e38 14px, #3d9e38 20px,
+    #4db847 20px, #4db847 26px);
+  border-radius: 6px 6px 0 0;
+  clip-path: polygon(0 100%, 2% 30%, 4% 80%, 6% 10%, 9% 70%, 11% 20%, 14% 90%, 17% 30%, 20% 75%, 23% 15%, 26% 85%, 29% 35%, 32% 70%, 35% 5%, 38% 80%, 41% 25%, 44% 90%, 47% 20%, 50% 85%, 53% 15%, 56% 80%, 59% 30%, 62% 75%, 65% 10%, 68% 85%, 71% 25%, 74% 70%, 77% 5%, 80% 80%, 83% 30%, 86% 90%, 89% 20%, 92% 75%, 95% 15%, 98% 80%, 100% 30%, 100% 100%);
+}
+
+/* ── Board Grid ── */
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+@media (max-width: 480px) {
+  .board { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+}
+
+/* ── Hole ── */
+.hole {
+  position: relative;
+  aspect-ratio: 1;
+  cursor: default;
+}
+/* dirt mound */
+.mound {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 90%; height: 50%;
+  background: radial-gradient(ellipse at 50% 0%, var(--brown1) 0%, var(--brown2) 100%);
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+/* the dark pit */
+.pit {
+  position: absolute;
+  bottom: 6%; left: 50%;
+  transform: translateX(-50%);
+  width: 70%; height: 36%;
+  background: radial-gradient(ellipse at 50% 40%, #1a0d05 0%, #0a0604 100%);
+  border-radius: 50%;
+  box-shadow: inset 0 6px 14px rgba(0,0,0,0.9);
+}
+/* pikachu clip area */
+.pika-clip {
+  position: absolute;
+  bottom: 6%; left: 50%;
+  transform: translateX(-50%);
+  width: 70%; height: 90%;
+  overflow: hidden;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  pointer-events: none;
+}
+.pika-wrap {
+  position: absolute;
+  bottom: -100%;
+  left: 50%; transform: translateX(-50%);
+  width: 80%;
+  transition: bottom .2s cubic-bezier(.175,.885,.32,1.35);
+}
+.hole.up .pika-wrap  { bottom: 0; }
+.hole.up             { cursor: crosshair; }
+
+/* whacked */
+.hole.whacked .pika-wrap {
+  animation: bonkAnim .35s ease forwards;
+}
+@keyframes bonkAnim {
+  0%   { bottom: 0;     transform: translateX(-50%) scale(1.15) rotate(-12deg); }
+  40%  { bottom: -10%;  transform: translateX(-50%) scale(.9)   rotate(10deg); }
+  100% { bottom: -100%; transform: translateX(-50%) scale(1)    rotate(0deg); }
+}
+
+/* hammer impact flash */
+.hole.whacked .pika-clip { animation: flash .15s ease; }
+@keyframes flash { 0%,100%{background:transparent} 50%{background:rgba(255,215,0,.35)} }
+
+/* hover shimmer */
+.hole.up:hover .pika-wrap { filter: brightness(1.15); }
+
+/* ── Pikachu SVG ── */
+.pika-svg { width: 100%; height: auto; display: block; }
+
+/* ── Hit Effect ── */
+.hit-fx {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 0 6px #FFD700, 1px 1px 2px #000;
+  pointer-events: none;
+  z-index: 20;
+  white-space: nowrap;
+  animation: floatUp .7s ease forwards;
+}
+@keyframes floatUp {
+  0%   { opacity: 1; transform: translateX(-50%) translateY(0)   scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-56px) scale(1.4); }
+}
+
+/* ── Combo Bar ── */
+.combo-area {
+  text-align: center;
+  height: 40px;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.combo-text {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ff6b35;
+  text-shadow: 0 0 12px #ff6b35;
+  animation: comboPulse .4s ease infinite alternate;
+  display: none;
+}
+.combo-text.show { display: block; }
+@keyframes comboPulse { from{transform:scale(1)} to{transform:scale(1.08)} }
+
+/* ── Controls ── */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.btn {
+  padding: 13px 36px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: transform .1s, box-shadow .2s;
+}
+.btn:active { transform: scale(.94); }
+.btn-primary {
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+  color: #1a1a2e;
+  box-shadow: 0 4px 22px rgba(255,165,0,.45);
+}
+.btn-primary:hover { box-shadow: 0 6px 30px rgba(255,165,0,.7); }
+.btn-secondary {
+  background: rgba(255,255,255,.08);
+  color: #ccc;
+  border: 1.5px solid #444;
+}
+.btn-secondary:hover { background: rgba(255,255,255,.14); color: #fff; }
+
+/* ── Overlay / Modal ── */
+#overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.78);
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(6px);
+  padding: 20px;
+}
+#overlay.hidden { display: none; }
+.modal {
+  background: linear-gradient(160deg, #1e1e40 0%, #0d2137 100%);
+  border: 2.5px solid rgba(255,215,0,.6);
+  border-radius: 28px;
+  padding: 36px 40px;
+  text-align: center;
+  box-shadow: 0 0 80px rgba(255,215,0,.2);
+  max-width: 380px; width: 100%;
+  animation: modalIn .4s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes modalIn { from{transform:scale(.7) translateY(40px); opacity:0} to{transform:scale(1) translateY(0); opacity:1} }
+.modal-icon { font-size: 3.5rem; line-height: 1; margin-bottom: 10px; }
+.modal h2 { font-size: 1.9rem; color: var(--yellow); margin-bottom: 14px; }
+.modal-score { font-size: 3.8rem; font-weight: 900; color: #fff; line-height: 1.1; }
+.modal-grade { font-size: 1.5rem; margin: 8px 0 6px; }
+.modal-best { font-size: .95rem; color: var(--yellow); margin-bottom: 20px; min-height: 1.4em; }
+.modal .btn-primary { padding: 13px 44px; font-size: 1.1rem; }
+.stat-row { display: flex; justify-content: space-between; margin: 14px 0 20px; gap: 10px; }
+.stat-box { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 6px; }
+.stat-box .s-val { font-size: 1.4rem; font-weight: 800; color: var(--yellow); }
+.stat-box .s-lbl { font-size: .68rem; color: #888; text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+
+/* ── Responsive ── */
+@media (max-width: 400px) {
+  .modal { padding: 28px 22px; }
+  .modal-score { font-size: 3rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="sky" id="sky"></div>
+
+<div class="page">
+  <!-- Header -->
+  <header>
+    <div class="title-wrap">
+      <span class="bolt">⚡</span>
+      <h1>皮卡丘打地鼠</h1>
+      <span class="bolt">⚡</span>
+    </div>
+  </header>
+
+  <!-- Difficulty Tabs -->
+  <div class="diff-tabs" id="diff-tabs">
+    <button class="diff-tab" data-i="0">簡單</button>
+    <button class="diff-tab active" data-i="1">普通</button>
+    <button class="diff-tab" data-i="2">困難</button>
+    <button class="diff-tab" data-i="3">地獄</button>
+  </div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-card">
+      <div class="hud-icon">⚡</div>
+      <div class="hud-label">分數</div>
+      <div class="hud-val" id="score-val">0</div>
+    </div>
+    <div class="hud-card">
+      <div class="hud-icon">🏆</div>
+      <div class="hud-label">最高分</div>
+      <div class="hud-val" id="best-val">0</div>
+    </div>
+    <div class="hud-card">
+      <div class="hud-icon">🔥</div>
+      <div class="hud-label">連擊</div>
+      <div class="hud-val" id="combo-val">0</div>
+    </div>
+    <div class="hud-card">
+      <div class="hud-icon">⏱</div>
+      <div class="hud-label">時間</div>
+      <div class="hud-val" id="timer-val">30</div>
+    </div>
+  </div>
+
+  <!-- Game Field -->
+  <div class="field">
+    <div class="board" id="board"></div>
+    <div class="combo-area">
+      <div class="combo-text" id="combo-text"></div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="start-btn">▶ 開始遊戲</button>
+    <button class="btn btn-secondary" id="how-btn">? 說明</button>
+  </div>
+</div>
+
+<!-- Game Over Modal -->
+<div id="overlay">
+  <div class="modal">
+    <div class="modal-icon" id="modal-icon">⚡</div>
+    <h2 id="modal-title">準備好了嗎？</h2>
+    <div id="modal-score-wrap" style="display:none">
+      <div class="modal-score" id="modal-score">0</div>
+      <div class="modal-grade" id="modal-grade"></div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="s-val" id="stat-hit">0</div>
+          <div class="s-lbl">命中</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" id="stat-miss">0</div>
+          <div class="s-lbl">錯過</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" id="stat-maxcombo">0</div>
+          <div class="s-lbl">最高連擊</div>
+        </div>
+      </div>
+      <div class="modal-best" id="modal-best"></div>
+    </div>
+    <div id="modal-intro" style="margin-bottom:20px; color:#aaa; line-height:1.7; font-size:.95rem">
+      點擊彈出的皮卡丘得分<br>
+      連擊可獲得額外加分<br>
+      選擇難度，挑戰高分！
+    </div>
+    <button class="btn btn-primary" id="modal-start-btn">⚡ 開始遊戲</button>
+  </div>
+</div>
+
+<!-- How to Play Modal -->
+<div id="how-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:300;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px);padding:20px">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-icon">📖</div>
+    <h2 style="margin-bottom:16px">遊戲說明</h2>
+    <div style="text-align:left;color:#ccc;line-height:2;font-size:.95rem">
+      <div>⚡ &nbsp;點擊彈出的皮卡丘得 <b style="color:#FFD700">10 分</b></div>
+      <div>🔥 &nbsp;連擊 3 次得 <b style="color:#FFD700">20 分</b></div>
+      <div>💥 &nbsp;連擊 5+ 次得 <b style="color:#FFD700">30 分</b></div>
+      <div>⏱ &nbsp;時間內盡量打越多越好</div>
+      <div>😴 &nbsp;皮卡丘縮回去算漏打</div>
+      <hr style="border-color:#333;margin:12px 0">
+      <div style="font-size:.82rem;color:#666">連擊在 1 秒內無命中後重置</div>
+    </div>
+    <button class="btn btn-primary" style="margin-top:20px;width:100%" id="how-close">了解了！</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════
+   Sky Clouds
+════════════════════════════════ */
+const skyEl = document.getElementById('sky');
+for (let i = 0; i < 6; i++) {
+  const c = document.createElement('div');
+  c.className = 'cloud';
+  const w = 80 + Math.random()*160, h = w*0.38;
+  const top = Math.random()*50;
+  const dur = 30 + Math.random()*40;
+  const delay = -Math.random()*dur;
+  c.style.cssText = `width:${w}px;height:${h}px;top:${top}%;animation-duration:${dur}s;animation-delay:${delay}s;opacity:${.04+Math.random()*.05}`;
+  skyEl.appendChild(c);
+}
+
+/* ════════════════════════════════
+   Pikachu SVG factory
+════════════════════════════════ */
+function makePikaSVG(variant = 0) {
+  // variant: 0=normal, 1=angry (red cheeks)
+  const cheekColor = variant === 1 ? '#ff2200' : '#FF6B35';
+  return `<svg class="pika-svg" viewBox="0 0 100 110" xmlns="http://www.w3.org/2000/svg">
+    <!-- Ears -->
+    <polygon points="18,28 10,2 32,20" fill="#F0C030"/>
+    <polygon points="22,26 16,8 30,20" fill="#1a1a1a"/>
+    <polygon points="82,28 90,2 68,20" fill="#F0C030"/>
+    <polygon points="78,26 84,8 70,20" fill="#1a1a1a"/>
+    <!-- Body (hidden below mound) -->
+    <ellipse cx="50" cy="96" rx="30" ry="18" fill="#F0C030"/>
+    <!-- Head -->
+    <ellipse cx="50" cy="54" rx="36" ry="32" fill="#F0C030"/>
+    <!-- Eyes -->
+    <ellipse cx="35" cy="46" rx="7" ry="8" fill="#1a1a1a"/>
+    <ellipse cx="65" cy="46" rx="7" ry="8" fill="#1a1a1a"/>
+    <circle  cx="37" cy="43" r="2.5" fill="#fff"/>
+    <circle  cx="67" cy="43" r="2.5" fill="#fff"/>
+    <!-- Nose -->
+    <ellipse cx="50" cy="55" rx="2.5" ry="1.8" fill="#1a1a1a"/>
+    <!-- Mouth -->
+    <path d="M44,60 Q50,67 56,60" stroke="#1a1a1a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- Cheeks -->
+    <ellipse cx="24" cy="60" rx="9" ry="7" fill="${cheekColor}" opacity=".85"/>
+    <ellipse cx="76" cy="60" rx="9" ry="7" fill="${cheekColor}" opacity=".85"/>
+  </svg>`;
+}
+
+/* ════════════════════════════════
+   Web Audio — tiny SFX
+════════════════════════════════ */
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playHit(combo) {
+  try {
+    const ctx = getAudio();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = 'square';
+    const freq = combo >= 5 ? 880 : combo >= 3 ? 660 : 440;
+    o.frequency.setValueAtTime(freq, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(freq * 1.5, ctx.currentTime + .07);
+    g.gain.setValueAtTime(.12, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .18);
+    o.start(); o.stop(ctx.currentTime + .18);
+  } catch(e) {}
+}
+function playMiss() {
+  try {
+    const ctx = getAudio();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(220, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + .15);
+    g.gain.setValueAtTime(.07, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .18);
+    o.start(); o.stop(ctx.currentTime + .18);
+  } catch(e) {}
+}
+
+/* ════════════════════════════════
+   Game Config
+════════════════════════════════ */
+const DIFFS = [
+  { label:'簡單', spawnMin:900, spawnMax:1600, stayMin:1300, stayMax:2200, duration:45, cols:3 },
+  { label:'普通', spawnMin:600, spawnMax:1100, stayMin:850,  stayMax:1500, duration:35, cols:4 },
+  { label:'困難', spawnMin:380, spawnMax:720,  stayMin:550,  stayMax:950,  duration:30, cols:4 },
+  { label:'地獄', spawnMin:200, spawnMax:430,  stayMin:320,  stayMax:600,  duration:25, cols:4 },
+];
+let diffIdx = 1;
+
+/* ════════════════════════════════
+   State
+════════════════════════════════ */
+let score=0, best=+localStorage.getItem('pika-best')||0;
+let timeLeft=35, running=false;
+let combo=0, maxCombo=0, hits=0, misses=0;
+let timerInterval=null, spawnTmo=null, comboTmo=null;
+const HOLE_COUNT = 12;
+const holeUp = new Array(HOLE_COUNT).fill(false);
+const holeTmo = new Array(HOLE_COUNT).fill(null);
+
+/* ════════════════════════════════
+   Build Board
+════════════════════════════════ */
+const boardEl = document.getElementById('board');
+const holeEls = [];
+for (let i = 0; i < HOLE_COUNT; i++) {
+  const h = document.createElement('div');
+  h.className = 'hole';
+  h.innerHTML = `
+    <div class="mound"></div>
+    <div class="pit"></div>
+    <div class="pika-clip">
+      <div class="pika-wrap">${makePikaSVG()}</div>
+    </div>`;
+  h.addEventListener('click', () => onHoleClick(i, h));
+  h.addEventListener('touchstart', e => { e.preventDefault(); onHoleClick(i, h); }, {passive:false});
+  boardEl.appendChild(h);
+  holeEls.push(h);
+}
+
+/* ════════════════════════════════
+   DOM refs
+════════════════════════════════ */
+const scoreEl    = document.getElementById('score-val');
+const bestEl     = document.getElementById('best-val');
+const comboEl    = document.getElementById('combo-val');
+const timerEl    = document.getElementById('timer-val');
+const comboText  = document.getElementById('combo-text');
+const overlayEl  = document.getElementById('overlay');
+const howOverlay = document.getElementById('how-overlay');
+const diffTabs   = document.querySelectorAll('.diff-tab');
+
+bestEl.textContent = best;
+
+/* ════════════════════════════════
+   Difficulty Tabs
+════════════════════════════════ */
+diffTabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    if (running) return;
+    diffIdx = +tab.dataset.i;
+    diffTabs.forEach(t => t.classList.toggle('active', t === tab));
+    timerEl.textContent = DIFFS[diffIdx].duration;
+    updateCols();
+  });
+});
+
+function updateCols() {
+  const cols = running ? DIFFS[diffIdx].cols : DIFFS[diffIdx].cols;
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+}
+updateCols();
+
+/* ════════════════════════════════
+   Whack Logic
+════════════════════════════════ */
+function onHoleClick(i, hole) {
+  if (!running) return;
+  if (!holeUp[i]) return;
+
+  holeUp[i] = false;
+  clearTimeout(holeTmo[i]);
+  hits++;
+
+  combo++;
+  maxCombo = Math.max(maxCombo, combo);
+  clearTimeout(comboTmo);
+  comboTmo = setTimeout(resetCombo, 1000);
+
+  const pts = combo >= 5 ? 30 : combo >= 3 ? 20 : 10;
+  score += pts;
+  updateScore();
+  comboEl.textContent = combo;
+  playHit(combo);
+
+  // swap to angry face on big combo
+  hole.querySelector('.pika-wrap').innerHTML = makePikaSVG(combo >= 3 ? 1 : 0);
+
+  // hit-fx label
+  const fx = document.createElement('div');
+  fx.className = 'hit-fx';
+  fx.textContent = combo >= 5 ? `💥 ×${combo}！+${pts}` : combo >= 3 ? `⚡ ×${combo} +${pts}` : `+${pts}`;
+  hole.appendChild(fx);
+  setTimeout(() => fx.remove(), 700);
+
+  // combo banner
+  if (combo >= 5) showCombo(`💥 超神連擊 ×${combo}!!`);
+  else if (combo >= 3) showCombo(`🔥 連擊 ×${combo}!`);
+  else hideCombo();
+
+  // whack animation
+  hole.classList.remove('up');
+  hole.classList.add('whacked');
+  setTimeout(() => {
+    hole.classList.remove('whacked');
+    hole.querySelector('.pika-wrap').innerHTML = makePikaSVG();
+  }, 380);
+}
+
+function resetCombo() {
+  combo = 0;
+  comboEl.textContent = 0;
+  hideCombo();
+}
+function showCombo(msg) { comboText.textContent = msg; comboText.classList.add('show'); }
+function hideCombo()     { comboText.classList.remove('show'); }
+
+/* ════════════════════════════════
+   Score update with pop
+════════════════════════════════ */
+function updateScore() {
+  scoreEl.textContent = score;
+  scoreEl.classList.remove('pop');
+  void scoreEl.offsetWidth;
+  scoreEl.classList.add('pop');
+}
+
+/* ════════════════════════════════
+   Spawn
+════════════════════════════════ */
+function spawnLoop() {
+  if (!running) return;
+  const d = DIFFS[diffIdx];
+  const empty = holeUp.map((up,i) => up ? -1 : i).filter(x => x >= 0);
+  if (empty.length > 0) {
+    const i = empty[Math.floor(Math.random() * empty.length)];
+    holeUp[i] = true;
+    holeEls[i].classList.add('up');
+
+    const stay = d.stayMin + Math.random()*(d.stayMax - d.stayMin);
+    holeTmo[i] = setTimeout(() => retract(i), stay);
+  }
+  const next = d.spawnMin + Math.random()*(d.spawnMax - d.spawnMin);
+  spawnTmo = setTimeout(spawnLoop, next);
+}
+
+function retract(i) {
+  if (!holeUp[i]) return;
+  holeUp[i] = false;
+  holeEls[i].classList.remove('up', 'whacked');
+  misses++;
+}
+
+/* ════════════════════════════════
+   Start / End
+════════════════════════════════ */
+function startGame() {
+  if (running) return;
+  running = true;
+  score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0;
+  timeLeft = DIFFS[diffIdx].duration;
+
+  scoreEl.textContent = 0;
+  comboEl.textContent = 0;
+  timerEl.textContent = timeLeft;
+  timerEl.classList.remove('danger');
+  hideCombo();
+  overlayEl.classList.add('hidden');
+  updateCols();
+
+  holeEls.forEach((h,i) => {
+    h.classList.remove('up','whacked');
+    holeUp[i] = false;
+    clearTimeout(holeTmo[i]);
+    h.querySelector('.pika-wrap').innerHTML = makePikaSVG();
+  });
+
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if (timeLeft <= 8) timerEl.classList.add('danger');
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+
+  spawnLoop();
+}
+
+function endGame() {
+  running = false;
+  clearInterval(timerInterval);
+  clearTimeout(spawnTmo);
+  clearTimeout(comboTmo);
+  holeEls.forEach((h,i) => {
+    h.classList.remove('up','whacked');
+    holeUp[i] = false;
+    clearTimeout(holeTmo[i]);
+  });
+  hideCombo();
+  timerEl.classList.remove('danger');
+  playMiss();
+
+  const isNew = score > best;
+  if (isNew) { best = score; localStorage.setItem('pika-best', best); bestEl.textContent = best; }
+
+  // grade
+  let grade = '';
+  if      (score >= 600) grade = '⚡ 皮卡丘大師！';
+  else if (score >= 400) grade = '🌟 優秀訓練家';
+  else if (score >= 250) grade = '👍 普通水準';
+  else if (score >= 120) grade = '😅 繼續努力！';
+  else                    grade = '😴 需要再練練';
+
+  document.getElementById('modal-icon').textContent = isNew ? '🏆' : '⚡';
+  document.getElementById('modal-title').textContent = isNew ? '新紀錄！' : '遊戲結束！';
+  document.getElementById('modal-score').textContent = score;
+  document.getElementById('modal-grade').textContent = grade;
+  document.getElementById('modal-best').textContent  = isNew ? `🏆 歷史最高：${best}` : `最高分：${best}`;
+  document.getElementById('stat-hit').textContent      = hits;
+  document.getElementById('stat-miss').textContent     = misses;
+  document.getElementById('stat-maxcombo').textContent = maxCombo;
+
+  document.getElementById('modal-score-wrap').style.display = '';
+  document.getElementById('modal-intro').style.display = 'none';
+  document.getElementById('modal-start-btn').textContent = '⚡ 再玩一次';
+  overlayEl.classList.remove('hidden');
+}
+
+/* ════════════════════════════════
+   Button Wiring
+════════════════════════════════ */
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('modal-start-btn').addEventListener('click', startGame);
+document.getElementById('how-btn').addEventListener('click', () => { howOverlay.style.display = 'flex'; });
+document.getElementById('how-close').addEventListener('click', () => { howOverlay.style.display = 'none'; });
+howOverlay.addEventListener('click', e => { if (e.target === howOverlay) howOverlay.style.display = 'none'; });
+</script>
+</body>
+</html>
